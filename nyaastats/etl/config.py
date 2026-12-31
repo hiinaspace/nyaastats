@@ -1,6 +1,7 @@
 """Configuration for ETL pipeline."""
 
 from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
 
 from whenever import Instant
 
@@ -16,50 +17,34 @@ class SeasonConfig:
     end_date: Instant
 
 
-# Fall 2025 season configuration
-FALL_2025 = SeasonConfig(
-    name="Fall 2025",
-    season="FALL",
-    year=2025,
-    start_date=Instant.from_utc(2025, 10, 1),
-    end_date=Instant.from_utc(2025, 12, 31),
-)
+_SEASON_NAMES = ["WINTER", "SPRING", "SUMMER", "FALL"]
 
-# Winter 2026 season configuration (in progress)
-WINTER_2026 = SeasonConfig(
-    name="Winter 2026",
-    season="WINTER",
-    year=2026,
-    start_date=Instant.from_utc(2026, 1, 1),
-    end_date=Instant.from_utc(2026, 3, 31),
-)
+# First season with complete torrent data
+_FIRST_SEASON = (2025, 3)  # (year, 0-based quarter)
 
-SPRING_2026 = SeasonConfig(
-    name="Spring 2026",
-    season="SPRING",
-    year=2026,
-    start_date=Instant.from_utc(2026, 4, 1),
-    end_date=Instant.from_utc(2026, 6, 30),
-)
 
-SUMMER_2026 = SeasonConfig(
-    name="Summer 2026",
-    season="SUMMER",
-    year=2026,
-    start_date=Instant.from_utc(2026, 7, 1),
-    end_date=Instant.from_utc(2026, 9, 30),
-)
+def seasons_through(today: date) -> list[SeasonConfig]:
+    """Every anime season from Fall 2025 up to the calendar quarter of `today`."""
+    seasons = []
+    year, quarter = _FIRST_SEASON
+    while (year, quarter) <= (today.year, (today.month - 1) // 3):
+        next_start = date(year + (quarter == 3), (quarter + 1) % 4 * 3 + 1, 1)
+        end = next_start - timedelta(days=1)
+        seasons.append(
+            SeasonConfig(
+                name=f"{_SEASON_NAMES[quarter].title()} {year}",
+                season=_SEASON_NAMES[quarter],
+                year=year,
+                start_date=Instant.from_utc(year, quarter * 3 + 1, 1),
+                end_date=Instant.from_utc(end.year, end.month, end.day),
+            )
+        )
+        year, quarter = next_start.year, (next_start.month - 1) // 3
+    return seasons
 
-FALL_2026 = SeasonConfig(
-    name="Fall 2026",
-    season="FALL",
-    year=2026,
-    start_date=Instant.from_utc(2026, 10, 1),
-    end_date=Instant.from_utc(2026, 12, 31),
-)
 
 # All seasons to process for MVP
-MVP_SEASONS = [FALL_2025, WINTER_2026, SPRING_2026, SUMMER_2026, FALL_2026]
+MVP_SEASONS = seasons_through(datetime.now(UTC).date())
 
 
 # Manual title overrides for fuzzy matching
@@ -152,7 +137,7 @@ IGNORED_TITLES: set[str] = {
 # --- Movie tracking configuration ---
 
 # Date range for movie tracking (covers entire scraping period)
-MOVIE_DATE_RANGE = (Instant.from_utc(2025, 6, 1), Instant.from_utc(2026, 12, 31))
+MOVIE_DATE_RANGE = (Instant.from_utc(2025, 6, 1), MVP_SEASONS[-1].end_date)
 
 # AniList format types to query for movies
 MOVIE_FORMATS = ["MOVIE", "ONA", "SPECIAL"]

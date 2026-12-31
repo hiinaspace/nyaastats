@@ -45,6 +45,19 @@ const seasonTitle = formattedDataThrough
   ? `${seasonLabel} (up to ${formattedDataThrough})`
   : seasonLabel;
 
+// A season that just started has no downloads yet, so there is nothing to chart.
+if (!seasonData.weeks?.length) {
+  process.stdout.write(`---
+toc: false
+---
+
+# Nyaastats: ${seasonLabel}
+
+No download data for this season yet. Check back after the first weekly update.
+`);
+  process.exit(0);
+}
+
 const templatePath = new URL("../../season-template.md", import.meta.url);
 let template = fs.readFileSync(templatePath, "utf-8");
 
